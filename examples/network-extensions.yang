@@ -1,0 +1,96 @@
+module network-extensions {
+  namespace "http://example.com/network/extensions";
+  prefix "net-ext";
+
+  import network-interface {
+    prefix "net-if";
+  }
+
+  import network-common {
+    prefix "net-common";
+  }
+
+  organization "Example Network Organization";
+  description
+    "Extensions to network interface module using augments.
+     This demonstrates how augments add fields to existing structures.";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  // Augment the interface list with monitoring statistics
+  augment "/net-if:interfaces/net-if:interface" {
+    description "Add monitoring statistics to interfaces";
+
+    container statistics {
+      description "Interface statistics";
+
+      leaf packets-sent {
+        type uint64;
+        default 0;
+        description "Number of packets sent";
+      }
+
+      leaf packets-received {
+        type uint64;
+        default 0;
+        description "Number of packets received";
+      }
+
+      leaf bytes-sent {
+        type uint64;
+        default 0;
+        description "Total bytes sent";
+      }
+
+      leaf bytes-received {
+        type uint64;
+        default 0;
+        description "Total bytes received";
+      }
+
+      leaf errors {
+        type uint32;
+        default 0;
+        description "Number of errors encountered";
+      }
+    }
+
+    leaf last-status-change {
+      type string;
+      description "Timestamp of last status change (ISO 8601)";
+    }
+  }
+
+  // Augment the QoS container with advanced features
+  augment "/net-if:interfaces/net-if:interface/net-if:qos" {
+    description "Add advanced QoS features";
+
+    leaf traffic-shaping {
+      type boolean;
+      default false;
+      description "Enable traffic shaping";
+    }
+
+    leaf burst-size {
+      type uint32;
+      description "Burst size in kilobytes";
+    }
+  }
+
+  // Augment IPv4 configuration with DNS options
+  augment "/net-if:interfaces/net-if:interface/net-if:ipv4" {
+    description "Add DNS configuration options";
+
+    leaf dns-search-domain {
+      type string;
+      description "DNS search domain";
+    }
+
+    leaf-list dns-suffixes {
+      type string;
+      description "DNS suffix list for name resolution";
+    }
+  }
+}

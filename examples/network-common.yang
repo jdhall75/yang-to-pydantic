@@ -1,0 +1,69 @@
+module network-common {
+  namespace "http://example.com/network/common";
+  prefix "net-common";
+
+  organization "Example Network Organization";
+  description
+    "Common definitions for network configuration.
+     This module provides reusable groupings.";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  grouping ipv4-address-config {
+    description "IPv4 address configuration parameters";
+
+    leaf address {
+      type string;
+      mandatory true;
+      description "IPv4 address in dotted-quad notation";
+    }
+
+    leaf netmask {
+      type string;
+      mandatory true;
+      description "Network mask in dotted-quad notation";
+    }
+
+    leaf gateway {
+      type string;
+      description "Default gateway address";
+    }
+  }
+
+  grouping common-metadata {
+    description "Common metadata for all network objects";
+
+    leaf name {
+      type string;
+      mandatory true;
+      description "Human-readable name";
+    }
+
+    leaf description {
+      type string;
+      description "Detailed description";
+    }
+
+    leaf enabled {
+      type boolean;
+      default true;
+      description "Administrative status";
+    }
+  }
+
+  grouping bandwidth-limits {
+    description "Bandwidth limitation settings";
+
+    leaf max-upload {
+      type uint32;
+      description "Maximum upload speed in Mbps";
+    }
+
+    leaf max-download {
+      type uint32;
+      description "Maximum download speed in Mbps";
+    }
+  }
+}

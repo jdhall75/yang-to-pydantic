@@ -1,0 +1,131 @@
+module example-server {
+  namespace "http://example.com/server";
+  prefix "srv";
+
+  organization "Example Organization";
+  description
+    "Example YANG module demonstrating server configuration.
+     This module defines data models for server management.";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  typedef server-state {
+    type enumeration {
+      enum running {
+        description "Server is running";
+      }
+      enum stopped {
+        description "Server is stopped";
+      }
+      enum maintenance {
+        description "Server is in maintenance mode";
+      }
+    }
+    description "Server operational state";
+  }
+
+  typedef port-number {
+    type uint16 {
+      range "1..65535";
+    }
+    description "TCP/UDP port number";
+  }
+
+  grouping connection-params {
+    description "Common connection parameters";
+
+    leaf host {
+      type string;
+      mandatory true;
+      description "Hostname or IP address";
+    }
+
+    leaf port {
+      type port-number;
+      default 8080;
+      description "Port number";
+    }
+
+    leaf timeout {
+      type uint32;
+      default 30;
+      description "Connection timeout in seconds";
+    }
+  }
+
+  container server-config {
+    description "Server configuration container";
+
+    leaf name {
+      type string;
+      mandatory true;
+      description "Server name";
+    }
+
+    leaf enabled {
+      type boolean;
+      default true;
+      description "Whether the server is enabled";
+    }
+
+    leaf state {
+      type server-state;
+      description "Current server state";
+    }
+
+    container database {
+      description "Database connection settings";
+      uses connection-params;
+
+      leaf database-name {
+        type string;
+        mandatory true;
+        description "Name of the database";
+      }
+
+      leaf ssl-enabled {
+        type boolean;
+        default false;
+        description "Enable SSL/TLS connection";
+      }
+    }
+
+    list endpoints {
+      key "path";
+      description "API endpoints configuration";
+
+      leaf path {
+        type string;
+        description "Endpoint path";
+      }
+
+      leaf method {
+        type enumeration {
+          enum GET;
+          enum POST;
+          enum PUT;
+          enum DELETE;
+        }
+        description "HTTP method";
+      }
+
+      leaf rate-limit {
+        type uint32;
+        description "Rate limit (requests per minute)";
+      }
+    }
+
+    leaf-list allowed-ips {
+      type string;
+      description "List of allowed IP addresses";
+    }
+
+    leaf max-connections {
+      type uint32;
+      default 1000;
+      description "Maximum number of concurrent connections";
+    }
+  }
+}

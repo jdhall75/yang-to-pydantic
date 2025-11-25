@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(source .venv/bin/activate)",
+      "Bash(pyang:*)",
+      "Bash(cat:*)",
+      "Bash(./test_plugin.sh:*)",
+      "Bash(./test_advanced_features.sh:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

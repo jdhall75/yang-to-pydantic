@@ -1,0 +1,90 @@
+module network-interface {
+  namespace "http://example.com/network/interface";
+  prefix "net-if";
+
+  import network-common {
+    prefix "net-common";
+  }
+
+  organization "Example Network Organization";
+  description "Network interface configuration module";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  typedef interface-type {
+    type enumeration {
+      enum ethernet {
+        description "Ethernet interface";
+      }
+      enum wifi {
+        description "Wireless interface";
+      }
+      enum loopback {
+        description "Loopback interface";
+      }
+      enum virtual {
+        description "Virtual interface";
+      }
+    }
+    description "Type of network interface";
+  }
+
+  container interfaces {
+    description "Network interfaces configuration";
+
+    list interface {
+      key "name";
+      description "Individual network interface";
+
+      uses net-common:common-metadata;
+
+      leaf type {
+        type interface-type;
+        mandatory true;
+        description "Interface type";
+      }
+
+      leaf mac-address {
+        type string;
+        description "MAC address";
+      }
+
+      leaf mtu {
+        type uint16;
+        default 1500;
+        description "Maximum transmission unit";
+      }
+
+      container ipv4 {
+        description "IPv4 configuration";
+        uses net-common:ipv4-address-config;
+
+        leaf dhcp-enabled {
+          type boolean;
+          default false;
+          description "Use DHCP for address assignment";
+        }
+      }
+
+      container qos {
+        description "Quality of Service settings";
+        uses net-common:bandwidth-limits;
+
+        leaf priority {
+          type uint8 {
+            range "0..7";
+          }
+          default 0;
+          description "Interface priority level";
+        }
+      }
+
+      leaf-list dns-servers {
+        type string;
+        description "DNS server addresses";
+      }
+    }
+  }
+}

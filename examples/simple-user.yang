@@ -1,0 +1,62 @@
+module simple-user {
+  namespace "http://example.com/user";
+  prefix "user";
+
+  description
+    "Simple user management module";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  typedef user-role {
+    type enumeration {
+      enum admin {
+        description "Administrator with full access";
+      }
+      enum user {
+        description "Regular user";
+      }
+      enum guest {
+        description "Guest with limited access";
+      }
+    }
+  }
+
+  container users {
+    description "User management container";
+
+    list user {
+      key "username";
+      description "Individual user entry";
+
+      leaf username {
+        type string;
+        description "Unique username";
+      }
+
+      leaf email {
+        type string;
+        mandatory true;
+        description "User email address";
+      }
+
+      leaf role {
+        type user-role;
+        default "user";
+        description "User role";
+      }
+
+      leaf active {
+        type boolean;
+        default true;
+        description "Whether the user account is active";
+      }
+
+      leaf age {
+        type uint8;
+        description "User age";
+      }
+    }
+  }
+}

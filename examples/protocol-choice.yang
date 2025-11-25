@@ -1,0 +1,191 @@
+module protocol-choice {
+  namespace "http://example.com/protocol";
+  prefix "proto";
+
+  description
+    "Example module demonstrating choice/case statements for protocol selection.";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  typedef transport-type {
+    type enumeration {
+      enum reliable {
+        description "Reliable transport";
+      }
+      enum unreliable {
+        description "Unreliable transport";
+      }
+    }
+    description "Transport reliability type";
+  }
+
+  container connection {
+    description "Connection configuration";
+
+    leaf name {
+      type string;
+      mandatory true;
+      description "Connection name";
+    }
+
+    choice protocol {
+      description "Transport protocol selection";
+
+      case tcp {
+        description "TCP protocol configuration";
+
+        leaf tcp-port {
+          type uint16;
+          default 8080;
+          description "TCP port number";
+        }
+
+        leaf tcp-keepalive {
+          type boolean;
+          default true;
+          description "Enable TCP keepalive";
+        }
+
+        leaf tcp-timeout {
+          type uint32;
+          default 30;
+          description "TCP timeout in seconds";
+        }
+      }
+
+      case udp {
+        description "UDP protocol configuration";
+
+        leaf udp-port {
+          type uint16;
+          default 8080;
+          description "UDP port number";
+        }
+
+        leaf udp-broadcast {
+          type boolean;
+          default false;
+          description "Enable UDP broadcast";
+        }
+      }
+
+      case http {
+        description "HTTP protocol configuration";
+
+        leaf http-url {
+          type string;
+          mandatory true;
+          description "HTTP URL";
+        }
+
+        leaf http-method {
+          type enumeration {
+            enum GET;
+            enum POST;
+            enum PUT;
+            enum DELETE;
+          }
+          default "GET";
+          description "HTTP method";
+        }
+
+        choice security {
+          description "HTTP security options";
+
+          case basic-auth {
+            description "Basic authentication";
+
+            leaf username {
+              type string;
+              description "Username";
+            }
+
+            leaf password {
+              type string;
+              description "Password";
+            }
+          }
+
+          case token-auth {
+            description "Token-based authentication";
+
+            leaf token {
+              type string;
+              description "Authentication token";
+            }
+
+            leaf token-type {
+              type string;
+              default "Bearer";
+              description "Token type";
+            }
+          }
+        }
+      }
+
+      case websocket {
+        description "WebSocket protocol configuration";
+
+        leaf ws-url {
+          type string;
+          mandatory true;
+          description "WebSocket URL";
+        }
+
+        leaf ws-protocol {
+          type string;
+          description "WebSocket sub-protocol";
+        }
+      }
+    }
+
+    leaf enabled {
+      type boolean;
+      default true;
+      description "Whether the connection is enabled";
+    }
+
+    leaf retry-count {
+      type uint8;
+      default 3;
+      description "Number of connection retry attempts";
+    }
+  }
+
+  container endpoint {
+    description "Simple endpoint with choice";
+
+    choice address-type {
+      description "Address type selection";
+
+      case ipv4 {
+        leaf ipv4-address {
+          type string;
+          description "IPv4 address";
+        }
+      }
+
+      case ipv6 {
+        leaf ipv6-address {
+          type string;
+          description "IPv6 address";
+        }
+      }
+
+      case hostname {
+        leaf hostname {
+          type string;
+          description "DNS hostname";
+        }
+      }
+    }
+
+    leaf port {
+      type uint16;
+      mandatory true;
+      description "Port number";
+    }
+  }
+}
