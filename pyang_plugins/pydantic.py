@@ -64,7 +64,7 @@ def emit_pydantic(ctx, modules, fd):
     # Emit imports
     fd.write('"""Auto-generated Pydantic models from YANG modules."""\n\n')
     fd.write('from typing import Optional, List, Union, Any, Literal\n')
-    fd.write('from pydantic import BaseModel, Field, ConfigDict\n')
+    fd.write('from pydantic import BaseModel, Field, ConfigDict, model_validator\n')
     fd.write('from enum import Enum\n\n\n')
 
     # Process each module
@@ -243,20 +243,29 @@ class PydanticEmitter:
         else:
             fd.write('\n')
 
-        # Add config
+        # Add config (populate_by_name allows using YANG names with hyphens)
         if self.ctx.opts.pydantic_strict:
-            fd.write('    model_config = ConfigDict(strict=True)\n')
+            fd.write('    model_config = ConfigDict(strict=True, populate_by_name=True)\n')
+        else:
+            fd.write('    model_config = ConfigDict(populate_by_name=True)\n')
         fd.write('\n')
+
+        # Track choices for validator generation
+        # Format: {choice_name: {case_name: [field_names]}}
+        choices = {}
 
         # Emit fields
         has_fields = False
         for child in stmt.substmts:
             if child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                self.emit_field(child, fd, indent='    ', parent_path='')
+                self.emit_field(child, fd, indent='    ', parent_path='', choices=choices)
                 has_fields = True
 
         if not has_fields:
             fd.write('    pass\n')
+        else:
+            # Generate validators for choices
+            self._emit_choice_validators(choices, fd, indent='    ')
 
         fd.write('\n\n')
 
@@ -327,16 +336,22 @@ class PydanticEmitter:
         else:
             fd.write('\n')
 
-        # Add config
+        # Add config (populate_by_name allows using YANG names with hyphens)
         if self.ctx.opts.pydantic_strict:
-            fd.write('    model_config = ConfigDict(strict=True)\n')
+            fd.write('    model_config = ConfigDict(strict=True, populate_by_name=True)\n')
+        else:
+            fd.write('    model_config = ConfigDict(populate_by_name=True)\n')
         fd.write('\n')
+
+        # Track choices for validator generation
+        # Format: {choice_name: {case_name: [field_names]}}
+        choices = {}
 
         # Second pass: emit fields (without emitting nested classes)
         has_fields = False
         for child in stmt.substmts:
             if child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                self.emit_field(child, fd, indent='    ', parent_path=schema_path, emit_nested=False)
+                self.emit_field(child, fd, indent='    ', parent_path=schema_path, emit_nested=False, choices=choices)
                 has_fields = True
 
         # Apply augments to this node
@@ -345,21 +360,28 @@ class PydanticEmitter:
             for aug_module, aug_stmt in self.augments[schema_path]:
                 for aug_child in aug_stmt.substmts:
                     if aug_child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                        self.emit_field(aug_child, fd, indent='    ', parent_path=schema_path, emit_nested=False)
+                        self.emit_field(aug_child, fd, indent='    ', parent_path=schema_path, emit_nested=False, choices=choices)
                         has_fields = True
 
         if not has_fields:
             fd.write('    pass\n')
+        else:
+            # Generate validators for choices
+            self._emit_choice_validators(choices, fd, indent='    ')
 
         fd.write('\n\n')
 
-    def emit_field(self, stmt, fd, indent='', parent_path='', emit_nested=True, in_choice=False):
+    def emit_field(self, stmt, fd, indent='', parent_path='', emit_nested=True, in_choice=False, choices=None):
         """Emit a field in a Pydantic model.
 
         Args:
             in_choice: If True, all mandatory fields will be made optional since
                       only one choice case is active at a time.
+            choices: Dict to track choice-to-case-to-fields mapping for validators.
         """
+        if choices is None:
+            choices = {}
+
         if stmt.keyword == 'uses':
             # Expand the uses statement by emitting grouping fields
             grouping_name = stmt.arg
@@ -369,7 +391,7 @@ class PydanticEmitter:
                 fd.write(f'{indent}# Expanded from uses: {grouping_name}\n')
                 for child in grouping_stmt.substmts:
                     if child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                        self.emit_field(child, fd, indent=indent, parent_path=parent_path, emit_nested=emit_nested, in_choice=in_choice)
+                        self.emit_field(child, fd, indent=indent, parent_path=parent_path, emit_nested=emit_nested, in_choice=in_choice, choices=choices)
             else:
                 fd.write(f'{indent}# uses: {grouping_name} (grouping not found)\n')
             return
@@ -378,11 +400,15 @@ class PydanticEmitter:
             # Handle choice by emitting a discriminator field and all case options
             choice_name = to_field_name(stmt.arg)
 
-            # Collect all case names
+            # Collect all case names and track fields
             case_names = []
+            case_fields = {}  # Map case_name -> [field_names]
+
             for case in stmt.substmts:
                 if case.keyword == 'case':
                     case_names.append(case.arg)
+                    # Collect all fields that will be generated for this case
+                    case_fields[case.arg] = self._collect_case_fields(case)
 
             if case_names:
                 # Emit discriminator field with Literal type
@@ -398,11 +424,16 @@ class PydanticEmitter:
                             fd.write(f'{indent}# Case: {case.arg} - {case_desc}\n')
                         else:
                             fd.write(f'{indent}# Case: {case.arg}\n')
+
+                        # Emit all fields for this case
                         for child in case.substmts:
                             # Only emit data definition statements, skip metadata like description
                             # Fields in choice cases should be optional (in_choice=True)
                             if child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                                self.emit_field(child, fd, indent, parent_path, emit_nested, in_choice=True)
+                                self.emit_field(child, fd, indent, parent_path, emit_nested, in_choice=True, choices=choices)
+
+                # Store choice information for validator generation
+                choices[choice_name] = case_fields
             else:
                 # Fallback to simple comment if no cases found
                 fd.write(f'{indent}# choice: {stmt.arg}\n')
@@ -464,6 +495,11 @@ class PydanticEmitter:
 
         # Build Field() parameters
         field_params = []
+
+        # Add alias if YANG name has hyphens
+        yang_name = stmt.arg
+        if '-' in yang_name:
+            field_params.append(f'alias="{yang_name}"')
 
         # Add description
         desc = get_description(stmt)
@@ -545,6 +581,98 @@ class PydanticEmitter:
 
         # Default to Any for unknown types
         return 'Any'
+
+    def _get_field_name_for_tracking(self, stmt):
+        """Get the field name(s) that will be generated for a statement.
+
+        Returns a single field name, or None if the statement doesn't generate a field.
+        """
+        if stmt.keyword in ('leaf', 'leaf-list', 'container', 'list'):
+            return to_field_name(stmt.arg)
+        elif stmt.keyword == 'uses':
+            # For uses, we would need to recursively expand, but for simplicity
+            # we'll handle this by recursively collecting fields
+            return None
+        elif stmt.keyword == 'choice':
+            # Choices don't generate a field (only their discriminator and cases do)
+            return None
+        return None
+
+    def _collect_case_fields(self, case_stmt):
+        """Recursively collect all field names that will be generated for a case.
+
+        Returns a list of field names.
+        """
+        fields = []
+        for child in case_stmt.substmts:
+            if child.keyword in ('leaf', 'leaf-list', 'container', 'list'):
+                fields.append(to_field_name(child.arg))
+            elif child.keyword == 'uses':
+                # Expand the uses statement
+                grouping_name = child.arg
+                grouping_stmt = self._resolve_grouping(grouping_name)
+                if grouping_stmt:
+                    fields.extend(self._collect_grouping_fields(grouping_stmt))
+            # Note: nested choices are handled separately
+        return fields
+
+    def _collect_grouping_fields(self, grouping_stmt):
+        """Recursively collect all field names from a grouping.
+
+        Returns a list of field names.
+        """
+        fields = []
+        for child in grouping_stmt.substmts:
+            if child.keyword in ('leaf', 'leaf-list', 'container', 'list'):
+                fields.append(to_field_name(child.arg))
+            elif child.keyword == 'uses':
+                # Recursively expand uses
+                nested_grouping_name = child.arg
+                nested_grouping_stmt = self._resolve_grouping(nested_grouping_name)
+                if nested_grouping_stmt:
+                    fields.extend(self._collect_grouping_fields(nested_grouping_stmt))
+            # Note: choices in groupings are handled separately
+        return fields
+
+    def _emit_choice_validators(self, choices, fd, indent='    '):
+        """Generate model validators for choice mutual exclusivity.
+
+        Args:
+            choices: Dict mapping choice_name -> {case_name: [field_names]}
+            fd: File descriptor to write to
+            indent: Indentation string
+        """
+        if not choices:
+            return
+
+        fd.write('\n')
+        for choice_name, case_fields in choices.items():
+            # Generate validator name
+            validator_name = f'validate_{choice_name}_exclusivity'
+
+            fd.write(f'{indent}@model_validator(mode="after")\n')
+            fd.write(f'{indent}def {validator_name}(self):\n')
+            fd.write(f'{indent}    """Validate mutual exclusivity of {choice_name} cases."""\n')
+
+            # Track which cases have fields set
+            fd.write(f'{indent}    set_cases = []\n')
+
+            for case_name, field_list in case_fields.items():
+                if not field_list:
+                    continue
+
+                # Build condition to check if any field from this case is set
+                field_checks = ' or '.join([f'self.{field} is not None' for field in field_list])
+                fd.write(f'{indent}    if {field_checks}:\n')
+                fd.write(f'{indent}        set_cases.append("{case_name}")\n')
+
+            # Check for mutual exclusivity
+            fd.write(f'{indent}    if len(set_cases) > 1:\n')
+            fd.write(f'{indent}        raise ValueError(\n')
+            fd.write(f'{indent}            f"Choice {choice_name} violation: multiple cases set: {{set_cases}}. "\n')
+            fd.write(f'{indent}            f"Only one case can be active at a time."\n')
+            fd.write(f'{indent}        )\n')
+            fd.write(f'{indent}    return self\n')
 
 
 def get_description(stmt):
