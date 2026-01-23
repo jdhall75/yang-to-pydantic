@@ -5,7 +5,8 @@
       "Bash(pyang:*)",
       "Bash(cat:*)",
       "Bash(./test_plugin.sh:*)",
-      "Bash(./test_advanced_features.sh:*)"
+      "Bash(./test_advanced_features.sh:*)",
+      "Bash(python:*)"
     ],
     "deny": [],
     "ask": []
