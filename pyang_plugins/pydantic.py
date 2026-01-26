@@ -475,7 +475,6 @@ class PydanticEmitter:
                     nested_path = f"/{stmt.arg}"
                 fd.write('\n')
                 self.emit_class(stmt, fd, schema_path=nested_path)
-                fd.write(indent)
 
         elif stmt.keyword == 'list':
             list_class = to_class_name(stmt.arg)
@@ -489,7 +488,6 @@ class PydanticEmitter:
                     nested_path = f"/{stmt.arg}"
                 fd.write('\n')
                 self.emit_class(stmt, fd, schema_path=nested_path)
-                fd.write(indent)
         else:
             python_type = 'Any'
 
