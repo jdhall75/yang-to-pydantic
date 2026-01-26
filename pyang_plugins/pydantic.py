@@ -236,6 +236,10 @@ class PydanticEmitter:
 
         self.generated_classes.add(class_name)
 
+        # First pass: emit all nested container/list classes BEFORE the grouping class
+        self._emit_nested_classes(stmt.substmts, fd, parent_path='')
+
+        # Now emit the grouping class
         fd.write(f'class {class_name}(BaseModel):')
         desc = get_description(stmt)
         if desc:
@@ -254,11 +258,11 @@ class PydanticEmitter:
         # Format: {choice_name: {case_name: [field_names]}}
         choices = {}
 
-        # Emit fields
+        # Second pass: emit fields (without emitting nested classes)
         has_fields = False
         for child in stmt.substmts:
             if child.keyword in ('leaf', 'leaf-list', 'container', 'list', 'choice', 'uses'):
-                self.emit_field(child, fd, indent='    ', parent_path='', choices=choices)
+                self.emit_field(child, fd, indent='    ', parent_path='', emit_nested=False, choices=choices)
                 has_fields = True
 
         if not has_fields:
@@ -268,6 +272,41 @@ class PydanticEmitter:
             self._emit_choice_validators(choices, fd, indent='    ')
 
         fd.write('\n\n')
+
+    def _emit_nested_classes(self, stmts, fd, parent_path=''):
+        """Recursively emit all nested container/list classes from statements.
+
+        This is used to emit nested classes BEFORE the parent class definition,
+        ensuring proper Python class ordering.
+        """
+        for child in stmts:
+            if child.keyword == 'container':
+                container_class = to_class_name(child.arg)
+                if container_class not in self.generated_classes:
+                    if parent_path:
+                        nested_path = f"{parent_path}/{child.arg}"
+                    else:
+                        nested_path = f"/{child.arg}"
+                    self.emit_class(child, fd, schema_path=nested_path)
+            elif child.keyword == 'list':
+                list_class = to_class_name(child.arg)
+                if list_class not in self.generated_classes:
+                    if parent_path:
+                        nested_path = f"{parent_path}/{child.arg}"
+                    else:
+                        nested_path = f"/{child.arg}"
+                    self.emit_class(child, fd, schema_path=nested_path)
+            elif child.keyword == 'uses':
+                # Recursively handle uses statements - they may contain containers/lists
+                grouping_name = child.arg
+                grouping_stmt = self._resolve_grouping(grouping_name)
+                if grouping_stmt:
+                    self._emit_nested_classes(grouping_stmt.substmts, fd, parent_path)
+            elif child.keyword == 'choice':
+                # Handle choice cases - they may contain containers/lists
+                for case in child.substmts:
+                    if case.keyword == 'case':
+                        self._emit_nested_classes(case.substmts, fd, parent_path)
 
     def emit_class(self, stmt, fd, schema_path=None):
         """Emit a container or list as a Pydantic model."""

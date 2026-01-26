@@ -26,7 +26,7 @@ class ConnectionParams(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     host: str = Field(description="Hostname or IP address")
-    port: Optional[PortNumber] = Field(description="Port number", default=8080)
+    port: Optional[PortNumber] = Field(description="Port number", default="8080")
     timeout: Optional[int] = Field(description="Connection timeout in seconds", default=30)
 
 
@@ -36,7 +36,7 @@ class Database(BaseModel):
 
     # Expanded from uses: connection-params
     host: str = Field(description="Hostname or IP address")
-    port: Optional[PortNumber] = Field(description="Port number", default=8080)
+    port: Optional[PortNumber] = Field(description="Port number", default="8080")
     timeout: Optional[int] = Field(description="Connection timeout in seconds", default=30)
     database_name: str = Field(alias="database-name", description="Name of the database")
     ssl_enabled: Optional[bool] = Field(alias="ssl-enabled", description="Enable SSL/TLS connection", default=False)

@@ -1,0 +1,43 @@
+module junos-system {
+  namespace "http://example.com/junos/system";
+  prefix "junos";
+
+  description "Test case for grouping with container followed by leaf";
+
+  revision 2024-01-01 {
+    description "Initial revision";
+  }
+
+  grouping junos-system {
+    description "Junos system configuration";
+
+    container icmp-rate-limit {
+      description "ICMP rate limiting configuration";
+
+      leaf packet-rate {
+        type uint32;
+        description "Maximum ICMP packets per second";
+      }
+
+      leaf bucket-size {
+        type uint32;
+        description "Token bucket size";
+      }
+    }
+
+    leaf host-name {
+      type string;
+      description "System hostname";
+    }
+
+    leaf domain-name {
+      type string;
+      description "System domain name";
+    }
+  }
+
+  container system {
+    description "System configuration container";
+    uses junos-system;
+  }
+}
